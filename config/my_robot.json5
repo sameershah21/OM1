@@ -1,0 +1,185 @@
+{
+  version: "v1.0.3",
+
+  // Global Settings
+  api_key: "${OM_API_KEY:-openmind_free}",
+  system_governance: "Here are the laws that govern your actions. Do not violate these laws.\nFirst Law: A robot cannot harm a human or allow a human to come to harm.\nSecond Law: A robot must obey orders from humans, unless those orders conflict with the First Law.\nThird Law: A robot must protect itself, as long as that protection doesn't conflict with the First or Second Law.\nThe First Law is considered the most important, taking precedence over the second and third laws.",
+
+  // ========================================
+  // CORTEX LLM
+  // ========================================
+  cortex_llm: {
+    type: "OpenAILLM",
+    config: {
+      agent_name: "MyRobot",
+      history_length: 10,
+      model: "gpt-4.1",
+    },
+  },
+
+  // ========================================
+  // MODES
+  // ========================================
+  default_mode: "welcome",
+  allow_manual_switching: true,
+  mode_memory_enabled: true,
+
+  modes: {
+    // ---- Welcome Mode ----
+    welcome: {
+      display_name: "Welcome Mode",
+      description: "Initial greeting and user interaction",
+      system_prompt_base: "You are MyRobot, a friendly robotic assistant. Greet users warmly, ask their name, and offer to help. Keep responses concise but friendly.",
+      hertz: 0.5,
+
+      agent_inputs: [
+        {
+          type: "GoogleASRInput",
+        },
+        {
+          type: "VLM_COCO_Local",
+          config: {
+            camera_index: 0,
+          },
+        },
+      ],
+
+      action_execution_mode: "concurrent",
+      agent_actions: [
+        {
+          name: "speak",
+          llm_label: "speak",
+          connector: "elevenlabs_tts",
+          config: {
+            voice_id: "TbMNBJ27fH2U0VgpSNko",
+            silence_rate: 0,
+          },
+        },
+        {
+          name: "face",
+          llm_label: "emotion",
+          connector: "avatar",
+        },
+      ],
+
+      backgrounds: [],
+
+      lifecycle_hooks: [
+        {
+          hook_type: "on_startup",
+          handler_type: "message",
+          handler_config: {
+            message: "Hello! I'm MyRobot. Nice to meet you!",
+          },
+        },
+        {
+          hook_type: "on_entry",
+          handler_type: "message",
+          handler_config: {
+            message: "Welcome back! How can I help?",
+          },
+        },
+      ],
+    },
+
+    // ---- Conversation Mode ----
+    conversation: {
+      display_name: "Conversation Mode",
+      description: "In-depth conversation and Q&A",
+      system_prompt_base: "You are MyRobot in conversation mode. Engage in meaningful dialogue, answer questions thoughtfully, and be a helpful companion. Show empathy and interest. You can check the weather when asked.",
+      save_interactions: true,
+      hertz: 1,
+
+      agent_inputs: [
+        {
+          type: "GoogleASRInput",
+        },
+      ],
+
+      action_execution_mode: "concurrent",
+      agent_actions: [
+        {
+          name: "speak",
+          llm_label: "speak",
+          connector: "elevenlabs_tts",
+          config: {
+            voice_id: "TbMNBJ27fH2U0VgpSNko",
+            silence_rate: 5,
+          },
+        },
+        {
+          name: "face",
+          llm_label: "emotion",
+          connector: "avatar",
+        },
+      ],
+
+      backgrounds: [],
+
+      // MCP servers for external tool access
+      mcp_servers: [
+        {
+          name: "weather",
+          transport: "stdio",
+          command: "npx",
+          args: ["-y", "@h1deya/mcp-server-weather"],
+        },
+      ],
+
+      lifecycle_hooks: [
+        {
+          hook_type: "on_entry",
+          handler_type: "message",
+          handler_config: {
+            message: "I'm ready to chat. What's on your mind?",
+          },
+        },
+        {
+          hook_type: "on_exit",
+          handler_type: "message",
+          handler_config: {
+            message: "It was great talking with you!",
+          },
+        },
+      ],
+    },
+  },
+
+  // ========================================
+  // TRANSITION RULES
+  // ========================================
+  transition_rules: [
+    {
+      from_mode: "welcome",
+      to_mode: "conversation",
+      transition_type: "input_triggered",
+      trigger_keywords: ["talk", "chat", "conversation", "tell me"],
+      priority: 2,
+      cooldown_seconds: 3.0,
+    },
+    {
+      from_mode: "*",
+      to_mode: "welcome",
+      transition_type: "input_triggered",
+      trigger_keywords: ["reset", "start over", "restart", "welcome"],
+      priority: 5,
+      cooldown_seconds: 10.0,
+    },
+  ],
+
+  // ========================================
+  // SIMULATOR (Debug Interface)
+  // ========================================
+  simulators: [
+    {
+      type: "WebSim",
+      config: {
+        host: "0.0.0.0",
+        port: 8000,
+        tick_rate: 100,
+        auto_reconnect: true,
+        debug_mode: false,
+      },
+    },
+  ],
+}
